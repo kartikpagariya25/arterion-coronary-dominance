@@ -1,11 +1,12 @@
 import io
 import os
 import tempfile
+import zipfile
 
 import cv2
 import numpy as np
 
-from ..common import InvalidInput, fetch_bytes
+from ..common import InvalidInput, check_frame_count, check_frame_size, fetch_bytes
 
 WEIGHTS_DIR = os.path.join(os.path.dirname(__file__), "weights")
 MODEL_PATH = os.path.join(WEIGHTS_DIR, "dominance_model.onnx")
@@ -33,17 +34,23 @@ def load_model():
     return _session
 
 
+MAX_NPZ_BYTES = 512 * 1024 * 1024  # uncompressed size of the array inside an .npz
+
+
 def _gray_stack_from_video(raw: bytes) -> np.ndarray:
     fd, path = tempfile.mkstemp(suffix=".avi")
     with os.fdopen(fd, "wb") as f:
         f.write(raw)
     cap, frames = cv2.VideoCapture(path), []
     try:
+        check_frame_size(int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)))
         while True:
             ok, frame = cap.read()
             if not ok:
                 break
-            frames.append(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY))
+            check_frame_count(len(frames) + 1)
+            # shrink as we read: identical to resizing the chosen frames later, but memory stays small
+            frames.append(cv2.resize(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), (CACHE_SIZE, CACHE_SIZE), interpolation=cv2.INTER_AREA))
     finally:
         cap.release()
         os.remove(path)
@@ -53,6 +60,14 @@ def _gray_stack_from_video(raw: bytes) -> np.ndarray:
 def load_frames(raw: bytes) -> np.ndarray:
     """npz (key pixel_array), video, or a single image -> (NFRAMES, CACHE_SIZE, CACHE_SIZE) uint8."""
     if raw[:4] == b"PK\x03\x04":  # npz is a zip archive
+        try:  # look at the declared size first: a few KB of zip can hold gigabytes of zeros
+            with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+                if zf.getinfo("pixel_array.npy").file_size > MAX_NPZ_BYTES:
+                    raise InvalidInput("The .npz study is larger than this service will process.")
+        except KeyError:
+            raise InvalidInput("The .npz file must contain an array named 'pixel_array' (frames, height, width).")
+        except zipfile.BadZipFile:
+            raise InvalidInput("Could not read the .npz file.")
         try:
             z = np.load(io.BytesIO(raw), allow_pickle=False)
             if "pixel_array" not in z.files:
@@ -70,7 +85,10 @@ def load_frames(raw: bytes) -> np.ndarray:
     else:
         arr = _gray_stack_from_video(raw)
         if arr is None:
-            img = cv2.imdecode(np.frombuffer(raw, dtype=np.uint8), cv2.IMREAD_GRAYSCALE)
+            try:
+                img = cv2.imdecode(np.frombuffer(raw, dtype=np.uint8), cv2.IMREAD_GRAYSCALE)
+            except cv2.error:  # e.g. a hostile PNG that claims to be gigapixels
+                img = None
             if img is None:
                 raise InvalidInput("Each file must be an angiogram video (MP4/AVI), an .npz study, or an image.")
             arr = img[None]

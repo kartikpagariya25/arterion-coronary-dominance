@@ -11,7 +11,7 @@ router = APIRouter(prefix="/dominance", tags=["dominance"])
 
 
 class VideoItem(BaseModel):
-    file_url: str
+    file_url: str = Field(max_length=2048)
     view: Literal["RCA", "LCA"]
 
 
