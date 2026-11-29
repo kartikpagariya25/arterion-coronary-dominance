@@ -10,7 +10,7 @@ from .common import UPLOAD_DIR, InvalidInput, SafeStaticFiles, invalid_input_han
 from .dominance.router import router as task_router
 
 security.validate_config()
-app = FastAPI(title="arterion-coronary-dominance")
+app = FastAPI(title="arterion-coronary-dominance", **ops.docs_urls())
 app.add_middleware(CORSMiddleware, allow_origins=ops.cors_origins(), allow_methods=["*"], allow_headers=["*"],
                    expose_headers=["X-History-Id", "X-Request-Id"])
 ops.install(app)
