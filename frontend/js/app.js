@@ -1,5 +1,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
+  // escape anything from the server before it goes into markup
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const API = window.API_BASE.replace(/\/$/, "");
   const MAX_PER_VIEW = 4;
   const PERF = { RCA: "94%", LCA: "88%" };            // single-run balanced accuracy on 117 held-out studies
@@ -43,8 +45,9 @@
       const ul = $("chips-" + view); ul.innerHTML = "";
       study[view].forEach((f, i) => {
         const li = document.createElement("li");
-        li.innerHTML = `<span title="${f.name.replace(/"/g, "")}"></span><button aria-label="Remove ${view} run" type="button">×</button>`;
+        li.innerHTML = `<span></span><button aria-label="Remove ${esc(view)} run" type="button">×</button>`;
         li.firstChild.textContent = f.name;
+        li.firstChild.title = f.name;
         li.lastChild.addEventListener("click", () => { study[view].splice(i, 1); truth = null; renderChips(); });
         ul.appendChild(li);
       });
@@ -134,7 +137,7 @@
     const ul = $("runs"); ul.innerHTML = "";
     r.per_video.forEach((v) => {
       const li = document.createElement("li"); li.style.setProperty("--c", v.view === "RCA" ? "var(--red)" : "var(--blue)");
-      li.innerHTML = `<b>${v.view}</b><div class="mini" style="--p:${(v.p_left * 100).toFixed(1)}%"><i></i></div><span>${v.p_left > 0.5 ? "left" : "right"} ${(Math.max(v.p_left, 1 - v.p_left) * 100).toFixed(0)}%</span>`;
+      li.innerHTML = `<b>${esc(v.view)}</b><div class="mini" style="--p:${(v.p_left * 100).toFixed(1)}%"><i></i></div><span>${v.p_left > 0.5 ? "left" : "right"} ${(Math.max(v.p_left, 1 - v.p_left) * 100).toFixed(0)}%</span>`;
       ul.appendChild(li);
     });
 
