@@ -15,7 +15,7 @@ from train import SIZE, run_eval
 def main():
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model = DominanceNet(pretrained=False).to(device)
-    model.load_state_dict(torch.load(os.path.join(ARTIFACTS_DIR, "dominance_model.pt"), map_location=device))
+    model.load_state_dict(torch.load(os.path.join(ARTIFACTS_DIR, "dominance_model.pt"), map_location=device, weights_only=True))
     te = StudyDataset("test", False, SIZE)
     p, y, bacc, auc = run_eval(model, DataLoader(te, 6, num_workers=0, collate_fn=collate), device)
     pred = (p > 0.5).astype(int)

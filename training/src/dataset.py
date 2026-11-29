@@ -21,7 +21,7 @@ MEAN, STD = 0.449, 0.226  # ImageNet grayscale-ish stats
 
 
 def cache_name(path: str) -> str:
-    return hashlib.sha1(path.encode("utf-8")).hexdigest() + ".npy"
+    return hashlib.sha1(path.encode("utf-8"), usedforsecurity=False).hexdigest() + ".npy"
 
 
 def scan_index(root: str = EXTRACTED_DIR) -> list:

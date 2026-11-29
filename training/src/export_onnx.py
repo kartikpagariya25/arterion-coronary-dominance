@@ -20,7 +20,7 @@ class Wrapper(torch.nn.Module):
 
 def main():
     net = DominanceNet(pretrained=False)
-    net.load_state_dict(torch.load(os.path.join(ARTIFACTS_DIR, "dominance_model.pt"), map_location="cpu"))
+    net.load_state_dict(torch.load(os.path.join(ARTIFACTS_DIR, "dominance_model.pt"), map_location="cpu", weights_only=True))
     net.eval()
     w = Wrapper(net).eval()
     frames = torch.randn(1, 3, 4, 3, SIZE, SIZE)
